@@ -17,6 +17,10 @@ const cartSchema = new mongoose.Schema({
     type: Number,
     default: 1,
   },
+  img: {
+    type: String,
+    default: "",
+  },
 });
 
 const Cart = mongoose.model("Cart", cartSchema);

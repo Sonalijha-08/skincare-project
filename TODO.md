@@ -1,9 +1,11 @@
-# TODO: Fix Issues in page.tsx
+# TODO: Fix TypeScript errors in frontend/frontend/app/login/page.tsx
 
-- [x] Add useState for menuOpen to handle hamburger menu toggle
-- [x] Fix image paths from /images/ to /image/ to match public folder structure
-- [x] Remove unused imports from lucide-react (Menu, Search, ShoppingBag)
-- [x] Update trending products to use actual image files (aloe-vera.jpeg, vitamin-c.jpeg, sunscreen.jpeg)
-- [x] Add Link to Login button for navigation to /login
-- [x] Add Link to Shop Now button for navigation to /cart
-- [x] Test the page to ensure no errors
+## Steps:
+- [ ] Step 1: Create TODO.md with plan (done)
+- [ ] Step 2: Edit `frontend/frontend/app/login/page.tsx` to add proper TypeScript types to all event handlers (onChange, onFocus, onBlur, onMouseEnter/Leave, handleSubmit)
+- [ ] Step 3: Extract repeated input styles to constants for better maintainability
+- [ ] Step 4: Verify all JSX structure is correct (single root, proper closing tags)
+- [ ] Step 5: Update TODO.md with completion status
+- [ ] Step 6: Test the fixes and attempt completion
+
+**Current status:** Starting Step 2

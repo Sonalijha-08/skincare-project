@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import Link from "next/link";
 
 export default function Footer() {
   return (
@@ -14,10 +15,10 @@ export default function Footer() {
         <div>
           <h4 className="font-semibold mb-3">Quick Links</h4>
           <ul className="list-none space-y-2 text-sm">
-            <li><a href="/" className="hover:text-blue-200">Home</a></li>
-            <li><a href="/products" className="hover:text-blue-200">Products</a></li>
-            <li><a href="/about" className="hover:text-blue-200">About Us</a></li>
-            <li><a href="/contact" className="hover:text-blue-200">Contact</a></li>
+            <li><Link href="/" className="hover:text-blue-200">Home</Link></li>
+            <li><Link href="/#products" className="hover:text-blue-200">Products</Link></li>
+            <li><Link href="/cart" className="hover:text-blue-200">Cart</Link></li>
+            <li><Link href="/login" className="hover:text-blue-200">Login</Link></li>
           </ul>
         </div>
 
