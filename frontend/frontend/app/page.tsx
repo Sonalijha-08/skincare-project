@@ -90,8 +90,8 @@ export default function AalvoraPage() {
       const el = heroMountRef.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      mouseX = ((e.clientX-r.left)/r.width - 0.5)*2;
-      mouseY = -(((e.clientY-r.top)/r.height) - 0.5)*2;
+      mouseX = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      mouseY = -(((e.clientY - r.top) / r.height) - 0.5) * 2;
     };
     window.addEventListener("mousemove", onMouse);
 
@@ -101,217 +101,443 @@ export default function AalvoraPage() {
       const el = heroMountRef.current;
       if (!el) return;
 
-      renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(el.offsetWidth, el.offsetHeight);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.3;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       el.appendChild(renderer.domElement);
 
       scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x03060d, 0.038);
-      camera = new THREE.PerspectiveCamera(52, el.offsetWidth/el.offsetHeight, 0.1, 200);
-      camera.position.set(0,0,14);
+      scene.fog = new THREE.FogExp2(0x03060d, 0.032);
+      camera = new THREE.PerspectiveCamera(52, el.offsetWidth / el.offsetHeight, 0.1, 200);
+      camera.position.set(0, 0, 14);
       clock = new THREE.Clock();
 
       // ── LIGHTS ──
-      scene.add(new THREE.AmbientLight(0xffeedd, 0.12));
-      const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.2);
-      sunLight.position.set(5, 8, 5);
-      scene.add(sunLight);
-      const gold = new THREE.PointLight(0xd4a574, 5, 28);
+      scene.add(new THREE.AmbientLight(0xffeedd, 0.18));
+      const keyLight = new THREE.DirectionalLight(0xfff5e0, 1.4);
+      keyLight.position.set(6, 10, 6);
+      keyLight.castShadow = true;
+      scene.add(keyLight);
+      const gold = new THREE.PointLight(0xd4a574, 6, 30);
       gold.position.set(5, 4, 8);
       scene.add(gold);
-      const rose = new THREE.PointLight(0xc97b7b, 3, 22);
+      const rose = new THREE.PointLight(0xc97b7b, 4, 24);
       rose.position.set(-6, -2, 5);
       scene.add(rose);
-      const sage = new THREE.PointLight(0x7aab8a, 2.5, 20);
-      sage.position.set(0, 7, -3);
+      const sage = new THREE.PointLight(0x7aab8a, 3, 22);
+      sage.position.set(0, 7, -4);
       scene.add(sage);
-      const blueRim = new THREE.PointLight(0x4a7fa5, 1.8, 25);
-      blueRim.position.set(-4, -8, -6);
+      const blueRim = new THREE.PointLight(0x4a7fa5, 2, 26);
+      blueRim.position.set(-5, -8, -6);
       scene.add(blueRim);
 
       // ── MATERIAL HELPERS ──
-      const dropMat = (color:number) => new THREE.MeshPhysicalMaterial({
-        color, roughness:0.0, metalness:0.0,
-        transmission:0.95, thickness:2.2, ior:1.45,
-        transparent:true, opacity:0.92,
-        envMapIntensity:1.5, clearcoat:1, clearcoatRoughness:0.05,
-      });
-      const petalMat = (color:number) => new THREE.MeshPhysicalMaterial({
-        color, roughness:0.35, metalness:0.0,
-        transparent:true, opacity:0.82, side:THREE.DoubleSide,
-        clearcoat:0.4, clearcoatRoughness:0.2,
-      });
+      const glassMat = (color: number, opacity = 0.88) =>
+        new THREE.MeshPhysicalMaterial({
+          color, roughness: 0.0, metalness: 0.0,
+          transmission: 0.94, thickness: 2.0, ior: 1.50,
+          transparent: true, opacity,
+          clearcoat: 1.0, clearcoatRoughness: 0.03,
+          envMapIntensity: 2.5, side: THREE.DoubleSide,
+        });
+
       const goldMat = new THREE.MeshPhysicalMaterial({
-        color:0xd4a574, roughness:0.08, metalness:0.92,
-        clearcoat:0.8, clearcoatRoughness:0.05,
-      });
-      const crystalMat = (color:number) => new THREE.MeshPhysicalMaterial({
-        color, roughness:0.0, metalness:0.02,
-        transmission:0.98, thickness:3.0, ior:1.72,
-        transparent:true, opacity:0.94, envMapIntensity:2.2,
+        color: 0xd4a050, roughness: 0.06, metalness: 0.96,
+        clearcoat: 1.0, clearcoatRoughness: 0.03,
       });
 
-      // ─────────────────────────────────────────
-      // SKINCARE-THEMED OBJECTS
-      // ─────────────────────────────────────────
+      const capMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0d1b2e, roughness: 0.15, metalness: 0.5,
+        clearcoat: 1.0, clearcoatRoughness: 0.08,
+      });
 
-      // 1. LARGE SERUM DROP — centre hero (teardrop = sphere + cone merge via lathe)
-      const dropPts: any[] = [];
-      for (let i=0; i<=32; i++) {
-        const t = i/32;
-        const y = t*4.0 - 0.5;
-        let r = 0;
-        if (t < 0.65) { r = 1.3 * Math.sin(Math.PI * t/0.65); }
-        else { r = 1.3 * Math.sin(Math.PI * 0.65/0.65) * (1-(t-0.65)/0.35); }
-        dropPts.push(new THREE.Vector2(r, y));
+      const rubberMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0a1628, roughness: 0.65, metalness: 0.0,
+        clearcoat: 0.15, clearcoatRoughness: 0.5,
+      });
+
+      const liquidMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe8c890, roughness: 0.0, metalness: 0.0,
+        transmission: 0.96, thickness: 1.8, ior: 1.38,
+        transparent: true, opacity: 0.72,
+        envMapIntensity: 1.5,
+      });
+
+      const labelMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfdf6ee, roughness: 0.9, metalness: 0.0,
+        transparent: true, opacity: 0.80,
+      });
+
+      const goldRingMat = new THREE.MeshPhysicalMaterial({
+        color: 0xc89a40, roughness: 0.04, metalness: 0.98,
+        clearcoat: 1.0, clearcoatRoughness: 0.02,
+      });
+
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        color: 0x7aab8a, roughness: 0.3, transparent: true,
+        opacity: 0.76, side: THREE.DoubleSide, clearcoat: 0.5,
+      });
+
+      const petalMat = (color: number) => new THREE.MeshPhysicalMaterial({
+        color, roughness: 0.35, metalness: 0.0,
+        transparent: true, opacity: 0.78, side: THREE.DoubleSide,
+        clearcoat: 0.4, clearcoatRoughness: 0.2,
+      });
+
+      // ── HELPER: bottle profile ──
+      const makeBottleProfile = (
+        h = 4.2, r = 0.72, neckR = 0.24, shoulderR = 0.22
+      ) => {
+        const pts: any[] = [];
+        pts.push(new THREE.Vector2(0.0, -h / 2));
+        pts.push(new THREE.Vector2(r * 0.85, -h / 2));
+        pts.push(new THREE.Vector2(r, -h / 2 + 0.15));
+        for (let i = 0; i <= 32; i++) {
+          const t = i / 32;
+          const y = -h / 2 + 0.15 + t * (h * 0.70);
+          const bow = Math.sin(t * Math.PI) * 0.03;
+          pts.push(new THREE.Vector2(r + bow, y));
+        }
+        const bodyTop = -h / 2 + 0.15 + h * 0.70;
+        pts.push(new THREE.Vector2(r, bodyTop));
+        pts.push(new THREE.Vector2(shoulderR + 0.16, bodyTop + 0.28));
+        pts.push(new THREE.Vector2(shoulderR + 0.04, bodyTop + 0.55));
+        pts.push(new THREE.Vector2(neckR, bodyTop + 0.75));
+        pts.push(new THREE.Vector2(neckR, bodyTop + 0.75 + 0.60));
+        // collar flare
+        pts.push(new THREE.Vector2(neckR + 0.05, bodyTop + 0.75 + 0.68));
+        pts.push(new THREE.Vector2(neckR + 0.07, bodyTop + 0.75 + 0.78));
+        pts.push(new THREE.Vector2(neckR + 0.05, bodyTop + 0.75 + 0.88));
+        pts.push(new THREE.Vector2(neckR, bodyTop + 0.75 + 0.96));
+        pts.push(new THREE.Vector2(neckR, bodyTop + 0.75 + 1.08));
+        pts.push(new THREE.Vector2(0.0, bodyTop + 0.75 + 1.08));
+        return pts;
+      };
+
+      // ── DROPPER BULB PROFILE ──
+      const makeBulbProfile = (baseY: number) => {
+        const pts: any[] = [];
+        for (let i = 0; i <= 36; i++) {
+          const t = i / 36;
+          let r2, y2;
+          if (t < 0.18) {
+            r2 = 0.24 * (t / 0.18);
+            y2 = baseY + t * 0.5;
+          } else {
+            const bt = (t - 0.18) / 0.82;
+            r2 = 0.54 * Math.sin(bt * Math.PI) * (1 - bt * 0.18);
+            y2 = baseY + 0.09 + bt * 1.72;
+          }
+          pts.push(new THREE.Vector2(Math.max(r2, 0), y2));
+        }
+        return pts;
+      };
+
+      // ── SERUM DROPLET PROFILE ──
+      const makeDropletProfile = () => {
+        const pts: any[] = [];
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24;
+          const y = t * 0.55;
+          let r2 = t < 0.6
+            ? 0.09 * Math.sin(Math.PI * t / 0.6)
+            : 0.09 * Math.sin(Math.PI * 0.6 / 0.6) * (1 - (t - 0.6) / 0.4) * 0.65;
+          pts.push(new THREE.Vector2(Math.max(r2, 0), y));
+        }
+        return pts;
+      };
+
+      const dropletGeo = new THREE.LatheGeometry(makeDropletProfile(), 36);
+
+      const addM = (mesh: any, opts: any) => {
+        scene.add(mesh);
+        meshes.push({ mesh, ...opts });
+      };
+
+      // ════════════════════════════════════════════════
+      // 1. HERO DROPPER SERUM BOTTLE — centre left
+      // ════════════════════════════════════════════════
+      const bProfile = makeBottleProfile(4.4, 0.70, 0.23, 0.20);
+      const bGeo = new THREE.LatheGeometry(bProfile, 96);
+      const heroBottle = new THREE.Mesh(bGeo, glassMat(0xd4a574, 0.84));
+      heroBottle.castShadow = true;
+      heroBottle.position.set(-3.8, 0, 0);
+      addM(heroBottle, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // liquid fill inside hero bottle
+      const liqPts = makeBottleProfile(4.0, 0.62, 0.18, 0.17);
+      const liqGeo = new THREE.LatheGeometry(liqPts, 72);
+      const heroLiquid = new THREE.Mesh(liqGeo, liquidMat);
+      heroLiquid.position.set(-3.8, -0.12, 0);
+      addM(heroLiquid, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // label band
+      const heroLabel = new THREE.Mesh(new THREE.CylinderGeometry(0.715, 0.715, 2.6, 80, 1, true), labelMat);
+      heroLabel.position.set(-3.8, -0.8, 0);
+      addM(heroLabel, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // embossed label lines
+      const lLine1 = new THREE.Mesh(new THREE.TorusGeometry(0.718, 0.008, 8, 80), new THREE.MeshPhysicalMaterial({ color: 0xc8a870, roughness: 0.3, metalness: 0.6 }));
+      lLine1.rotation.x = Math.PI / 2;
+      lLine1.position.set(-3.8, 0.42, 0);
+      addM(lLine1, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      const lLine2 = new THREE.Mesh(new THREE.TorusGeometry(0.718, 0.008, 8, 80), new THREE.MeshPhysicalMaterial({ color: 0xc8a870, roughness: 0.3, metalness: 0.6 }));
+      lLine2.rotation.x = Math.PI / 2;
+      lLine2.position.set(-3.8, -2.05, 0);
+      addM(lLine2, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // gold neck ring
+      const neckRing = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.032, 18, 90), goldRingMat);
+      neckRing.rotation.x = Math.PI / 2;
+      neckRing.position.set(-3.8, 1.62, 0);
+      addM(neckRing, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      const neckRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.018, 12, 80), goldMat);
+      neckRing2.rotation.x = Math.PI / 2;
+      neckRing2.position.set(-3.8, 1.52, 0);
+      addM(neckRing2, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // rubber dropper bulb
+      const bulbNeckTopY = 2.18; // approximate top of bottle neck in world space
+      const bulbPts = makeBulbProfile(bulbNeckTopY);
+      const bulbGeo = new THREE.LatheGeometry(bulbPts, 72);
+      const heroBulb = new THREE.Mesh(bulbGeo, rubberMat);
+      heroBulb.castShadow = true;
+      heroBulb.position.set(-3.8, 0, 0);
+      addM(heroBulb, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // bulb ridge rings
+      for (let i = 0; i < 4; i++) {
+        const rr = new THREE.Mesh(new THREE.TorusGeometry(0.38 - i * 0.03, 0.018, 8, 60), rubberMat);
+        rr.rotation.x = Math.PI / 2;
+        rr.position.set(-3.8, bulbNeckTopY + 0.28 + i * 0.30, 0);
+        addM(rr, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
       }
-      const dropGeo = new THREE.LatheGeometry(dropPts, 64);
-      const drop1 = new THREE.Mesh(dropGeo, dropMat(0xd4a574));
-      drop1.position.set(-4.5, 1.2, 0);
-      drop1.scale.setScalar(0.85);
-      scene.add(drop1);
-      meshes.push({ mesh:drop1, ry:0.006, rx:0.002, floatAmp:0.18, floatSpd:0.65, phase:0 });
 
-      // 2. MEDIUM DROP — rose tinted, right side
-      const drop2 = new THREE.Mesh(dropGeo, dropMat(0xc97b7b));
-      drop2.position.set(4.8, -1.0, -1.5);
-      drop2.scale.setScalar(0.62);
-      scene.add(drop2);
-      meshes.push({ mesh:drop2, ry:-0.007, rx:0.003, floatAmp:0.25, floatSpd:0.8, phase:1.8 });
+      // glass pipette stem
+      const pipetteGeo = new THREE.CylinderGeometry(0.030, 0.025, 5.8, 24);
+      const heroPipette = new THREE.Mesh(pipetteGeo, new THREE.MeshPhysicalMaterial({
+        color: 0xd4c4a8, roughness: 0.0, metalness: 0.0,
+        transmission: 0.98, thickness: 0.4, ior: 1.52,
+        transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+      }));
+      heroPipette.position.set(-3.8, -0.22, 0);
+      addM(heroPipette, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
 
-      // 3. SMALL DROPS scattered (water droplets feel)
+      // serum drop at pipette tip
+      const tipDrop = new THREE.Mesh(dropletGeo, new THREE.MeshPhysicalMaterial({
+        color: 0xe8c890, roughness: 0.0, metalness: 0.0,
+        transmission: 0.97, thickness: 0.5, ior: 1.38,
+        transparent: true, opacity: 0.90,
+      }));
+      tipDrop.position.set(-3.8, -3.32, 0);
+      addM(tipDrop, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // reflection sheen strip on bottle
+      const sheenMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.715, 0.715, 1.8, 64, 1, true, -0.18, 0.10),
+        new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.0, metalness: 0.0, transparent: true, opacity: 0.10, side: THREE.FrontSide })
+      );
+      sheenMesh.position.set(-3.8, -0.5, 0);
+      addM(sheenMesh, { ry: 0.004, rx: 0, floatAmp: 0.14, floatSpd: 0.55, phase: 0 });
+
+      // molecular orbital rings around hero bottle
+      const mRing1 = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.045, 14, 120), goldMat);
+      mRing1.position.set(-3.8, 0, 0);
+      mRing1.rotation.x = Math.PI / 3.5;
+      addM(mRing1, { ry: 0.009, rx: 0.003, floatAmp: 0.08, floatSpd: 0.3, phase: 0 });
+
+      const mRing2 = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.03, 10, 100),
+        new THREE.MeshPhysicalMaterial({ color: 0xd4a574, roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.40 }));
+      mRing2.position.set(-3.8, 0, 0);
+      mRing2.rotation.x = -Math.PI / 4;
+      mRing2.rotation.z = Math.PI / 7;
+      addM(mRing2, { ry: -0.007, rx: 0.004, floatAmp: 0.08, floatSpd: 0.3, phase: 1 });
+
+      // atom nodes on ring
+      const atomGeo = new THREE.SphereGeometry(0.10, 14, 14);
+      const atomMat = new THREE.MeshPhysicalMaterial({ color: 0xd4a574, roughness: 0.04, metalness: 0.96, clearcoat: 1 });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const aNode = new THREE.Mesh(atomGeo, atomMat);
+        aNode.position.set(-3.8 + Math.cos(a) * 2.4, Math.sin(a) * 2.4 * 0.55, 0);
+        addM(aNode, { ry: 0.009, rx: 0.003, floatAmp: 0.08, floatSpd: 0.3, phase: 0 });
+      }
+
+      // ════════════════════════════════════════════════
+      // 2. FACE CREAM JAR — right
+      // ════════════════════════════════════════════════
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.02, 0.90, 64), glassMat(0xc97b7b, 0.80));
+      jar.position.set(4.6, -1.4, -0.5);
+      jar.castShadow = true;
+      addM(jar, { ry: -0.005, rx: 0.001, floatAmp: 0.22, floatSpd: 0.68, phase: 2.1 });
+
+      const jarLid = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.14, 0.24, 64), capMat);
+      jarLid.position.set(4.6, -0.93, -0.5);
+      addM(jarLid, { ry: -0.005, rx: 0.001, floatAmp: 0.22, floatSpd: 0.68, phase: 2.1 });
+
+      const jarRim = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.035, 12, 80), goldMat);
+      jarRim.rotation.x = Math.PI / 2;
+      jarRim.position.set(4.6, -0.82, -0.5);
+      addM(jarRim, { ry: -0.005, rx: 0.001, floatAmp: 0.22, floatSpd: 0.68, phase: 2.1 });
+
+      // ════════════════════════════════════════════════
+      // 3. SLIM TONER BOTTLE — far left
+      // ════════════════════════════════════════════════
+      const tonerPts = makeBottleProfile(3.8, 0.52, 0.20, 0.18);
+      const tonerGeo = new THREE.LatheGeometry(tonerPts, 64);
+      const toner = new THREE.Mesh(tonerGeo, glassMat(0x7aab8a, 0.82));
+      toner.position.set(-7.2, 0.4, -2.5);
+      toner.rotation.z = 0.06;
+      toner.castShadow = true;
+      addM(toner, { ry: 0.005, rx: 0, floatAmp: 0.18, floatSpd: 0.62, phase: 3.8 });
+
+      const tonerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 32), capMat);
+      tonerCap.position.set(-7.2, 2.15, -2.5);
+      addM(tonerCap, { ry: 0.005, rx: 0, floatAmp: 0.18, floatSpd: 0.62, phase: 3.8 });
+
+      const tonerRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 12, 70), goldRingMat);
+      tonerRing.rotation.x = Math.PI / 2;
+      tonerRing.position.set(-7.2, 1.68, -2.5);
+      addM(tonerRing, { ry: 0.005, rx: 0, floatAmp: 0.18, floatSpd: 0.62, phase: 3.8 });
+
+      // ════════════════════════════════════════════════
+      // 4. SUNSCREEN TUBE — upper right
+      // ════════════════════════════════════════════════
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 2.8, 40), glassMat(0xe8c06a, 0.88));
+      tube.position.set(7.0, 1.0, -1.5);
+      tube.rotation.z = -0.28;
+      tube.castShadow = true;
+      addM(tube, { ry: 0.006, rx: 0.002, floatAmp: 0.25, floatSpd: 0.72, phase: 1.2 });
+
+      const tubeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.52, 32), capMat);
+      tubeCap.position.set(7.0, 2.46, -1.5);
+      tubeCap.rotation.z = -0.28;
+      addM(tubeCap, { ry: 0.006, rx: 0.002, floatAmp: 0.25, floatSpd: 0.72, phase: 1.2 });
+
+      // ════════════════════════════════════════════════
+      // 5. SMALL SERUM DROPPER — upper right back
+      // ════════════════════════════════════════════════
+      const sDropPts = makeBottleProfile(3.2, 0.46, 0.18, 0.16);
+      const sDropGeo = new THREE.LatheGeometry(sDropPts, 64);
+      const sDrop = new THREE.Mesh(sDropGeo, glassMat(0xd4a574, 0.76));
+      sDrop.position.set(5.6, 2.6, -2.8);
+      sDrop.scale.setScalar(0.82);
+      addM(sDrop, { ry: -0.006, rx: 0, floatAmp: 0.28, floatSpd: 0.5, phase: 5.2 });
+
+      const sBulbPts = makeBulbProfile(1.75);
+      const sBulbGeo = new THREE.LatheGeometry(sBulbPts, 60);
+      const sBulb = new THREE.Mesh(sBulbGeo, rubberMat);
+      sBulb.position.set(5.6, 2.6, -2.8);
+      sBulb.scale.setScalar(0.82);
+      addM(sBulb, { ry: -0.006, rx: 0, floatAmp: 0.28, floatSpd: 0.5, phase: 5.2 });
+
+      const sRing = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.020, 12, 70), goldRingMat);
+      sRing.rotation.x = Math.PI / 2;
+      sRing.position.set(5.6, 4.34, -2.8);
+      sRing.scale.setScalar(0.82);
+      addM(sRing, { ry: -0.006, rx: 0, floatAmp: 0.28, floatSpd: 0.5, phase: 5.2 });
+
+      // ════════════════════════════════════════════════
+      // 6. FLOATING SERUM DROPLETS
+      // ════════════════════════════════════════════════
+      const dropColors = [0xd4a574, 0xc97b7b, 0x7aab8a, 0xe8c06a, 0xd4c4a8];
       [
-        { pos:[-6.5, -2.2, -2], scale:0.35, color:0x7aab8a, phase:3.2 },
-        { pos:[ 3.0,  3.5, -3], scale:0.28, color:0xe8c06a, phase:0.9 },
-        { pos:[-2.5,  4.0, -4], scale:0.22, color:0xd4a574, phase:2.1 },
-        { pos:[ 6.0,  3.0, -5], scale:0.30, color:0xc97b7b, phase:4.0 },
+        { pos: [-1.5,  3.2,  1.5], scale: 0.58, color: 0xd4a574, phase: 0.5 },
+        { pos: [ 1.8,  2.5,  0.8], scale: 0.46, color: 0xc97b7b, phase: 2.2 },
+        { pos: [-5.8, -2.5, -1.0], scale: 0.40, color: 0x7aab8a, phase: 3.7 },
+        { pos: [ 3.2, -3.2, -0.5], scale: 0.36, color: 0xe8c06a, phase: 1.4 },
+        { pos: [ 0.5,  5.0, -2.0], scale: 0.30, color: 0xd4a574, phase: 4.9 },
+        { pos: [-2.8,  4.5, -3.0], scale: 0.26, color: 0xc97b7b, phase: 0.8 },
+        { pos: [ 6.5, -1.8, -3.5], scale: 0.32, color: 0x7aab8a, phase: 2.6 },
       ].forEach(({ pos, scale, color, phase }) => {
-        const m = new THREE.Mesh(dropGeo, dropMat(color));
-        m.position.set(...pos as [number,number,number]);
-        m.scale.setScalar(scale);
-        scene.add(m);
-        meshes.push({ mesh:m, ry:0.005, rx:0.004, floatAmp:0.3, floatSpd:0.5+Math.random()*0.5, phase });
+        const d = new THREE.Mesh(dropletGeo, glassMat(color, 0.80));
+        d.position.set(...pos as [number, number, number]);
+        d.scale.setScalar(scale);
+        addM(d, { ry: 0.006, rx: 0.003, floatAmp: 0.32, floatSpd: 0.45 + Math.random() * 0.45, phase });
       });
 
-      // 4. LEAF SHAPE — Aloe / Botanical feel (flat spline petal)
+      // ════════════════════════════════════════════════
+      // 7. BOTANICAL LEAVES
+      // ════════════════════════════════════════════════
       const leafShape = new THREE.Shape();
-      leafShape.moveTo(0,0);
-      leafShape.bezierCurveTo(-0.6,0.8,-0.8,2.0,0,3.0);
-      leafShape.bezierCurveTo(0.8,2.0,0.6,0.8,0,0);
-      const leafGeo = new THREE.ExtrudeGeometry(leafShape, { depth:0.1, bevelEnabled:true, bevelSize:0.04, bevelThickness:0.04, bevelSegments:4 });
-      const leaf1 = new THREE.Mesh(leafGeo, petalMat(0x7aab8a));
-      leaf1.position.set(5.5, 2.5, -2);
-      leaf1.rotation.z = -0.4;
-      scene.add(leaf1);
-      meshes.push({ mesh:leaf1, ry:0.004, rx:0.002, floatAmp:0.2, floatSpd:0.55, phase:1.5 });
-
-      const leaf2 = new THREE.Mesh(leafGeo, petalMat(0x5e9470));
-      leaf2.position.set(-5.8, 3.2, -3.5);
-      leaf2.rotation.z = 1.1;
-      leaf2.scale.setScalar(0.75);
-      scene.add(leaf2);
-      meshes.push({ mesh:leaf2, ry:-0.003, rx:0.003, floatAmp:0.22, floatSpd:0.6, phase:2.8 });
-
-      const leaf3 = new THREE.Mesh(leafGeo, petalMat(0x7aab8a));
-      leaf3.position.set(2.5, -4.2, -3);
-      leaf3.rotation.z = 2.5;
-      leaf3.scale.setScalar(0.6);
-      scene.add(leaf3);
-      meshes.push({ mesh:leaf3, ry:0.005, rx:-0.002, floatAmp:0.18, floatSpd:0.72, phase:0.5 });
-
-      // 5. ROSE PETAL — soft curved petal (bezier extrude)
-      const petalShape = new THREE.Shape();
-      petalShape.moveTo(0,0);
-      petalShape.bezierCurveTo(-1.0,0.5,-1.2,2.0,-0.3,2.8);
-      petalShape.bezierCurveTo(0.2,3.2,0.8,3.0,1.0,2.5);
-      petalShape.bezierCurveTo(1.4,1.8,0.9,0.4,0,0);
-      const petalGeo = new THREE.ExtrudeGeometry(petalShape, { depth:0.06, bevelEnabled:true, bevelSize:0.03, bevelThickness:0.03, bevelSegments:3 });
-
-      [ { pos:[-3.5,-3.0,-1.5], rz:0.5,  scale:0.55 },
-        { pos:[ 1.5,-3.8,-2.5], rz:-0.8, scale:0.48 },
-        { pos:[-1.0, 4.5,-4.0], rz:1.8,  scale:0.42 },
-      ].forEach(({ pos, rz, scale }) => {
-        const m = new THREE.Mesh(petalGeo, petalMat(0xc97b7b));
-        m.position.set(...pos as [number,number,number]);
-        m.rotation.z = rz;
-        m.scale.setScalar(scale);
-        scene.add(m);
-        meshes.push({ mesh:m, ry:0.004, rx:0.003, floatAmp:0.28, floatSpd:0.45+Math.random()*0.4, phase:Math.random()*5 });
+      leafShape.moveTo(0, 0);
+      leafShape.bezierCurveTo(-0.45, 0.6, -0.55, 1.6, 0, 2.2);
+      leafShape.bezierCurveTo(0.55, 1.6, 0.45, 0.6, 0, 0);
+      const leafGeo = new THREE.ExtrudeGeometry(leafShape, {
+        depth: 0.06, bevelEnabled: true, bevelSize: 0.025,
+        bevelThickness: 0.025, bevelSegments: 3,
       });
 
-      // 6. MOLECULAR RING — Hyaluronic acid / ingredient ring
-      const ringGeo = new THREE.TorusGeometry(1.6, 0.06, 12, 90);
-      const ring1 = new THREE.Mesh(ringGeo, goldMat);
-      ring1.position.set(0, 0, -8);
-      ring1.rotation.x = Math.PI/4;
-      scene.add(ring1);
-      meshes.push({ mesh:ring1, ry:0.008, rx:0.003, floatAmp:0.05, floatSpd:0.3, phase:0 });
-
-      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.2,0.04,10,80), goldMat);
-      ring2.position.set(0, 0, -8);
-      ring2.rotation.x = -Math.PI/5;
-      ring2.rotation.z = Math.PI/6;
-      scene.add(ring2);
-      meshes.push({ mesh:ring2, ry:-0.006, rx:0.004, floatAmp:0.05, floatSpd:0.3, phase:1 });
-
-      // 7. SPHERE ORBS — serum bubbles
-      const sphGeo = new THREE.SphereGeometry(1, 64, 64);
       [
-        { pos:[ 7.5, 0.5, -4], scale:0.5,  color:0xd4a574 },
-        { pos:[-7.0, 1.8, -5], scale:0.42, color:0xe8c06a },
-        { pos:[ 0.5, 5.5, -6], scale:0.38, color:0x7aab8a },
-        { pos:[-1.5,-5.0, -4], scale:0.44, color:0xc97b7b },
-      ].forEach(({ pos, scale, color }) => {
-        const m = new THREE.Mesh(sphGeo, crystalMat(color));
-        m.position.set(...pos as [number,number,number]);
-        m.scale.setScalar(scale);
-        scene.add(m);
-        meshes.push({ mesh:m, ry:0.005, rx:0.003, floatAmp:0.35, floatSpd:0.4+Math.random()*0.5, phase:Math.random()*6 });
+        { pos: [ 7.4, -0.4, -2.0], rz: -0.3, scale: 1.1, phase: 2.0 },
+        { pos: [-8.2,  2.2, -3.0], rz:  1.2, scale: 0.85, phase: 3.5 },
+        { pos: [ 2.8, -4.8, -2.0], rz:  2.4, scale: 0.70, phase: 0.8 },
+        { pos: [-4.5,  4.8, -4.0], rz:  0.7, scale: 0.60, phase: 4.2 },
+      ].forEach(({ pos, rz, scale, phase }) => {
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.position.set(...pos as [number, number, number]);
+        leaf.rotation.z = rz;
+        leaf.scale.setScalar(scale);
+        addM(leaf, { ry: 0.003, rx: 0.002, floatAmp: 0.20, floatSpd: 0.5, phase });
       });
 
-      // 8. GOLD ATOM NODE (small molecule node dots)
-      const nodeGeo = new THREE.SphereGeometry(0.12, 16, 16);
-      const nodeMat = new THREE.MeshPhysicalMaterial({ color:0xd4a574, roughness:0.05, metalness:0.95, clearcoat:1 });
-      const nodePositions = [
-        [0,0,-8],[1.6*Math.cos(0),1.6*Math.sin(0),-8],[1.6*Math.cos(2),1.6*Math.sin(2),-8],
-        [1.6*Math.cos(4),1.6*Math.sin(4),-8],[2.2*Math.cos(1),2.2*Math.sin(1),-8],
-        [2.2*Math.cos(3),2.2*Math.sin(3),-8],[2.2*Math.cos(5),2.2*Math.sin(5),-8],
-      ];
-      nodePositions.forEach(([x,y,z]) => {
-        const n = new THREE.Mesh(nodeGeo, nodeMat);
-        n.position.set(x,y,z);
-        scene.add(n);
-        meshes.push({ mesh:n, ry:0.008, rx:0.003, floatAmp:0.05, floatSpd:0.3, phase:0 });
+      // ════════════════════════════════════════════════
+      // 8. ROSE PETALS
+      // ════════════════════════════════════════════════
+      const petalShape = new THREE.Shape();
+      petalShape.moveTo(0, 0);
+      petalShape.bezierCurveTo(-1.0, 0.5, -1.2, 2.0, -0.3, 2.8);
+      petalShape.bezierCurveTo(0.2, 3.2, 0.8, 3.0, 1.0, 2.5);
+      petalShape.bezierCurveTo(1.4, 1.8, 0.9, 0.4, 0, 0);
+      const petalGeo = new THREE.ExtrudeGeometry(petalShape, {
+        depth: 0.05, bevelEnabled: true, bevelSize: 0.025,
+        bevelThickness: 0.025, bevelSegments: 3,
       });
 
-      // ── PARTICLES: pollen / mist ──
-      const pCount = 2200;
-      const pPos = new Float32Array(pCount*3);
-      const pCol = new Float32Array(pCount*3);
+      [
+        { pos: [-3.5, -3.2, -1.5], rz:  0.5,  scale: 0.52 },
+        { pos: [ 1.5, -4.0, -2.5], rz: -0.8,  scale: 0.44 },
+        { pos: [-1.0,  4.8, -4.0], rz:  1.8,  scale: 0.40 },
+      ].forEach(({ pos, rz, scale }) => {
+        const p = new THREE.Mesh(petalGeo, petalMat(0xc97b7b));
+        p.position.set(...pos as [number, number, number]);
+        p.rotation.z = rz;
+        p.scale.setScalar(scale);
+        addM(p, { ry: 0.004, rx: 0.003, floatAmp: 0.28, floatSpd: 0.45 + Math.random() * 0.4, phase: Math.random() * 5 });
+      });
+
+      // ════════════════════════════════════════════════
+      // 9. PARTICLES — serum mist / pollen
+      // ════════════════════════════════════════════════
+      const pCount = 2600;
+      const pPos = new Float32Array(pCount * 3);
+      const pCol = new Float32Array(pCount * 3);
       const palette = [
         new THREE.Color(0xd4a574), new THREE.Color(0xc97b7b),
-        new THREE.Color(0x7aab8a), new THREE.Color(0xe8c06a),
-        new THREE.Color(0xfff8f0),
+        new THREE.Color(0x7aab8a), new THREE.Color(0xe8c06a), new THREE.Color(0xfff8f0),
       ];
-      for (let i=0; i<pCount; i++) {
-        const r = 6 + Math.random()*14;
-        const th = Math.random()*Math.PI*2;
-        const ph = Math.acos(2*Math.random()-1);
-        pPos[i*3]   = r*Math.sin(ph)*Math.cos(th);
-        pPos[i*3+1] = r*Math.sin(ph)*Math.sin(th)*0.55;
-        pPos[i*3+2] = r*Math.cos(ph) - 4;
-        const c = palette[Math.floor(Math.random()*palette.length)];
-        pCol[i*3]=c.r; pCol[i*3+1]=c.g; pCol[i*3+2]=c.b;
+      for (let i = 0; i < pCount; i++) {
+        const rad = 7 + Math.random() * 13;
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(2 * Math.random() - 1);
+        pPos[i * 3]     = rad * Math.sin(ph) * Math.cos(th);
+        pPos[i * 3 + 1] = rad * Math.sin(ph) * Math.sin(th) * 0.5;
+        pPos[i * 3 + 2] = rad * Math.cos(ph) - 4;
+        const c = palette[Math.floor(Math.random() * palette.length)];
+        pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b;
       }
       const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos,3));
-      pGeo.setAttribute("color",    new THREE.BufferAttribute(pCol,3));
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
       const pMat = new THREE.PointsMaterial({
-        size:0.055, vertexColors:true, transparent:true, opacity:0.65,
-        sizeAttenuation:true, depthWrite:false, blending:THREE.AdditiveBlending,
+        size: 0.055, vertexColors: true, transparent: true, opacity: 0.62,
+        sizeAttenuation: true, depthWrite: false, blending: THREE.AdditiveBlending,
       });
       const pts = new THREE.Points(pGeo, pMat);
       scene.add(pts);
@@ -319,7 +545,7 @@ export default function AalvoraPage() {
       // ── RESIZE ──
       const onResize = () => {
         if (!el) return;
-        camera.aspect = el.offsetWidth/el.offsetHeight;
+        camera.aspect = el.offsetWidth / el.offsetHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(el.offsetWidth, el.offsetHeight);
       };
@@ -329,25 +555,25 @@ export default function AalvoraPage() {
       const animate = () => {
         threeAnimId.current = requestAnimationFrame(animate);
         const t = clock.getElapsedTime();
-        targetX += (mouseX-targetX)*0.035;
-        targetY += (mouseY-targetY)*0.035;
-        camera.position.x = targetX*1.6;
-        camera.position.y = targetY*1.0;
-        camera.lookAt(0,0,0);
+        targetX += (mouseX - targetX) * 0.035;
+        targetY += (mouseY - targetY) * 0.035;
+        camera.position.x = targetX * 1.6;
+        camera.position.y = targetY * 1.0;
+        camera.lookAt(0, 0, 0);
 
         meshes.forEach(({ mesh, ry, rx, floatAmp, floatSpd, phase }) => {
           mesh.rotation.y += ry;
           mesh.rotation.x += rx * 0.3;
-          mesh.position.y += Math.sin(t*floatSpd + phase) * floatAmp * 0.014;
+          mesh.position.y += Math.sin(t * floatSpd + phase) * floatAmp * 0.013;
         });
 
-        pts.rotation.y = t*0.018;
-        pts.rotation.x = Math.sin(t*0.03)*0.06;
+        pts.rotation.y = t * 0.018;
+        pts.rotation.x = Math.sin(t * 0.03) * 0.06;
 
-        gold.position.x = Math.cos(t*0.25)*8;
-        gold.position.z = Math.sin(t*0.25)*8 + 5;
-        rose.position.x = Math.cos(t*0.18+2)*-7;
-        rose.position.z = Math.sin(t*0.18+2)*5;
+        gold.position.x = Math.cos(t * 0.25) * 8;
+        gold.position.z = Math.sin(t * 0.25) * 8 + 5;
+        rose.position.x = Math.cos(t * 0.18 + 2) * -7;
+        rose.position.z = Math.sin(t * 0.18 + 2) * 5;
 
         renderer.render(scene, camera);
       };
@@ -377,15 +603,12 @@ export default function AalvoraPage() {
     if (s && t) { try { setUser(JSON.parse(s)); } catch {} }
   }, []);
 
-  // ── Fetch & merge products: static always shown, DB products appended ──
   useEffect(() => {
     const fetchProducts = async () => {
       try {
         const res  = await fetch(`${API}/products`);
         const data = await res.json();
-
         if (Array.isArray(data) && data.length > 0) {
-          // Map backend fields to the shape the UI expects
           const dbProducts = data.map((p: any) => ({
             ...p,
             id:          p._id,
@@ -394,7 +617,7 @@ export default function AalvoraPage() {
             rating:      p.rating      || 4.5,
             reviews:     p.reviews     || 0,
             color:       p.color       || "#c97b7b",
-            img:         p.image,           // backend field name is 'image'
+            img:         p.image,
             description: p.description || "No description available.",
             ingredients: p.ingredients?.length  ? p.ingredients  : ["Natural Extracts"],
             skinTypes:   p.skinTypes?.length    ? p.skinTypes    : [{ type: "All Skin Types", pct: 95, note: "Gentle for everyone" }],
@@ -403,21 +626,18 @@ export default function AalvoraPage() {
             benefits:    p.benefits?.length     ? p.benefits     : ["Nourishing", "Hydrating"],
             variants:    p.variants?.length     ? p.variants     : [`${p.size || "30ml"} — ₹${p.price}`],
           }));
-
-          // Always show static products first, then admin-added ones
           setProducts([...STATIC_PRODUCTS, ...dbProducts]);
         } else {
-          // No DB products — show only the static ones
           setProducts(STATIC_PRODUCTS);
         }
       } catch (err) {
         console.error("Failed to fetch products:", err);
-        // Network error — fall back to static only
         setProducts(STATIC_PRODUCTS);
       }
     };
     fetchProducts();
   }, []);
+
   useEffect(() => {
     const ro = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting) e.target.classList.add("is-visible"); }), {threshold:0.1});
     revealRefs.current.forEach(el => el && ro.observe(el));
@@ -553,26 +773,17 @@ export default function AalvoraPage() {
           HERO — 3D SKINCARE WORLD
       ══════════════════════════════════════════ */}
       <section className="hero3d">
-        {/* Three.js canvas */}
         <div ref={heroMountRef} className="h3d-canvas" />
-
-        {/* Deep vignette so text reads clearly */}
         <div className="h3d-vignette" />
-
-        {/* Subtle scan lines */}
         <div className="h3d-scan" />
-
-        {/* Bottom ground glow */}
         <div className="h3d-floor-glow" />
 
-        {/* ── CENTRE TEXT ── */}
         <div className={`h3d-ui ${revealed?"h3d-ui-on":""}`}>
           <div className="h3d-eyebrow">
             <span className="h3d-rule"/>
             <span>Luxury Skincare · Est. 2024</span>
             <span className="h3d-rule"/>
           </div>
-
           <h1 className="h3d-h1 serif">
             <span className="h3d-h1-top">Born of</span>
             <span className="h3d-h1-mid">
@@ -582,12 +793,10 @@ export default function AalvoraPage() {
             </span>
             <span className="h3d-h1-bot">& Nature</span>
           </h1>
-
           <p className="h3d-sub">
             Where ancient botanical wisdom meets<br/>
             the precision of modern science.
           </p>
-
           <div className="h3d-ctas">
             <button className="h3d-btn-p" onClick={() => document.getElementById("products")?.scrollIntoView({behavior:"smooth"})}>
               <span>Discover Collection</span>
@@ -598,7 +807,6 @@ export default function AalvoraPage() {
               Our Rituals
             </button>
           </div>
-
           <div className="h3d-stats">
             {[["4.9★","Avg Rating"],["12K+","Happy Skin"],["100%","Cruelty Free"]].map(([v,l])=>(
               <div key={l} className="h3d-stat">
@@ -609,7 +817,6 @@ export default function AalvoraPage() {
           </div>
         </div>
 
-        {/* Ingredient pills */}
         {[
           {text:"Hyaluronic Acid", x:"6%",  y:"17%", d:"1.1s"},
           {text:"Vitamin C 20%",   x:"74%", y:"14%", d:"1.3s"},
@@ -623,7 +830,6 @@ export default function AalvoraPage() {
           </div>
         ))}
 
-        {/* Marquee */}
         <div className={`h3d-marquee ${revealed?"h3d-mq-on":""}`}>
           <div className="h3d-mq-track">
             {[...Array(4)].flatMap(()=>["Natural","✦","Luminous","✦","Botanical","✦","Pure","✦","Radiant","✦","Gentle","✦"]).map((w,i)=>(
@@ -632,11 +838,9 @@ export default function AalvoraPage() {
           </div>
         </div>
 
-        {/* Ghost brand */}
         <div className="h3d-ghost-l serif">Aal</div>
         <div className="h3d-ghost-r serif">vora</div>
 
-        {/* Scroll hint */}
         <div className={`h3d-scroll ${revealed?"h3d-scroll-on":""}`}>
           <div className="h3d-scroll-line"/>
           <span className="h3d-scroll-t">scroll</span>
@@ -823,36 +1027,26 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
   position:relative;width:100%;height:100vh;min-height:700px;
   overflow:hidden;background:#03060c;
 }
-
-/* WebGL canvas mount */
 .h3d-canvas{
   position:absolute;inset:0;width:100%;height:100%;z-index:1;
 }
 .h3d-canvas canvas{
   display:block;width:100%!important;height:100%!important;
 }
-
-/* Vignette — keeps centre readable */
 .h3d-vignette{
   position:absolute;inset:0;z-index:2;pointer-events:none;
   background:
     radial-gradient(ellipse 90% 75% at 50% 50%, transparent 28%, rgba(3,6,12,0.72) 100%),
     linear-gradient(to bottom, rgba(3,6,12,0.42) 0%, transparent 20%, transparent 72%, rgba(3,6,12,0.75) 100%);
 }
-
-/* Scanlines */
 .h3d-scan{
   position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.016;
   background:repeating-linear-gradient(to bottom,transparent,transparent 3px,rgba(255,255,255,.5) 3px,rgba(255,255,255,.5) 4px);
 }
-
-/* Floor glow — botanical amber warmth */
 .h3d-floor-glow{
   position:absolute;bottom:0;left:0;right:0;height:35vh;z-index:2;pointer-events:none;
   background:radial-gradient(ellipse 70% 60% at 50% 100%, rgba(212,165,116,0.09) 0%, transparent 70%);
 }
-
-/* ── UI LAYER ── */
 .h3d-ui{
   position:absolute;inset:0;z-index:10;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -862,16 +1056,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
 }
 .h3d-ui.h3d-ui-on{animation:uiUp 1.1s cubic-bezier(0.16,1,0.3,1) 0.5s forwards}
 @keyframes uiUp{to{opacity:1;transform:translateY(0)}}
-
-/* Eyebrow */
 .h3d-eyebrow{
   display:flex;align-items:center;gap:16px;
   font-size:9px;letter-spacing:5px;text-transform:uppercase;
   color:rgba(212,165,116,0.65);margin-bottom:20px;
 }
 .h3d-rule{display:block;width:34px;height:1px;background:rgba(212,165,116,0.4)}
-
-/* Headline */
 .h3d-h1{
   font-family:'Cormorant Garamond',serif;
   font-size:clamp(50px,7.5vw,112px);
@@ -890,24 +1080,17 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
   text-shadow:0 0 70px rgba(212,165,116,0.45);
 }
 .h3d-h1-bot{display:block;font-weight:300;color:rgba(255,255,255,.9)}
-
-/* Cycling word */
 .h3d-word{display:inline-block}
 .h3d-word-in {animation:wdIn  0.65s cubic-bezier(0.16,1,0.3,1) forwards}
 .h3d-word-out{animation:wdOut 0.42s ease forwards}
 @keyframes wdIn {from{opacity:0;transform:translateY(70%) skewY(5deg)}to{opacity:1;transform:translateY(0) skewY(0)}}
 @keyframes wdOut{from{opacity:1;transform:translateY(0) skewY(0)}to{opacity:0;transform:translateY(-70%) skewY(-5deg)}}
-
-/* Sub */
 .h3d-sub{
   font-size:13.5px;color:rgba(255,255,255,.27);
   line-height:2;font-weight:300;max-width:440px;margin-bottom:36px;
   pointer-events:auto;
 }
-
-/* CTAs */
 .h3d-ctas{display:flex;gap:16px;align-items:center;margin-bottom:52px;pointer-events:auto}
-
 .h3d-btn-p{
   position:relative;overflow:hidden;
   background:none;border:1px solid rgba(212,165,116,0.65);
@@ -927,7 +1110,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
 .h3d-btn-p span,.h3d-arr{position:relative;z-index:1}
 .h3d-arr{transition:transform .3s;display:inline-block}
 .h3d-btn-p:hover .h3d-arr{transform:translateX(5px)}
-
 .h3d-btn-g{
   background:none;border:1px solid rgba(255,255,255,.14);
   color:rgba(255,255,255,.45);padding:14px 28px;
@@ -935,14 +1117,10 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
   cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .35s;
 }
 .h3d-btn-g:hover{border-color:rgba(212,165,116,.4);color:#d4a574;background:rgba(212,165,116,.05)}
-
-/* Stats */
 .h3d-stats{display:flex;gap:44px;pointer-events:auto}
 .h3d-stat{display:flex;flex-direction:column;align-items:center;gap:4px}
 .h3d-stat-v{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;color:#d4a574;line-height:1}
 .h3d-stat-l{font-size:8.5px;letter-spacing:2.5px;text-transform:uppercase;color:rgba(255,255,255,.2)}
-
-/* Ingredient pills */
 .h3d-pill{
   position:absolute;z-index:11;display:flex;align-items:center;gap:8px;
   padding:7px 16px;
@@ -958,15 +1136,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
 }
 @keyframes pillIn{from{opacity:0;transform:scale(.75) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
 @keyframes pillFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-
 .h3d-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;animation:dotP 2s ease-in-out infinite}
 .h3d-dot-0{background:#d4a574;box-shadow:0 0 7px rgba(212,165,116,.9)}
 .h3d-dot-1{background:#c97b7b;box-shadow:0 0 7px rgba(201,123,123,.9);animation-delay:.7s}
 .h3d-dot-2{background:#7aab8a;box-shadow:0 0 7px rgba(122,171,138,.9);animation-delay:1.3s}
 .h3d-dot-3{background:#e8c06a;box-shadow:0 0 7px rgba(232,192,106,.9);animation-delay:.4s}
 @keyframes dotP{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.65)}}
-
-/* Marquee */
 .h3d-marquee{
   position:absolute;bottom:36px;left:0;right:0;overflow:hidden;z-index:12;
   opacity:0;transform:translateY(14px);
@@ -980,8 +1155,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
   font-size:12px;font-style:italic;color:rgba(255,255,255,.13);
   letter-spacing:4px;padding:0 24px;
 }
-
-/* Ghost brand */
 .h3d-ghost-l,.h3d-ghost-r{
   position:absolute;top:50%;z-index:4;pointer-events:none;
   font-family:'Cormorant Garamond',serif;
@@ -992,8 +1165,6 @@ body{font-family:'DM Sans',sans-serif;background:var(--ivory);color:#0d1b2e;over
 .h3d-ghost-l{left:1.5vw;transform:translateY(-50%)}
 .h3d-ghost-r{right:1.5vw;transform:translateY(-50%);animation-direction:reverse;animation-delay:-4.5s}
 @keyframes gD{0%,100%{transform:translateY(-50%)}50%{transform:translateY(calc(-50% - 14px))}}
-
-/* Scroll hint */
 .h3d-scroll{
   position:absolute;right:30px;bottom:42px;z-index:13;
   display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;

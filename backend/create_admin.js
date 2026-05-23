@@ -2,8 +2,13 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import User from "./models/user.js";
 import crypto from "crypto";
+import path from "path";
+import { fileURLToPath } from "url";
 
-dotenv.config();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.join(__dirname, ".env") });
+
 
 const hashPassword = (password) => {
   return crypto.createHash('sha256').update(password).digest('hex');
@@ -11,7 +16,7 @@ const hashPassword = (password) => {
 
 const createAdmin = async () => {
   try {
-    const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/aalvora";
+    const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/skincare";
     await mongoose.connect(mongoUri);
     console.log("Connected to MongoDB");
 
